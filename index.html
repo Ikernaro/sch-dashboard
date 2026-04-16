@@ -1,4 +1,21 @@
-import { useState, useEffect } from "react";
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sports Capital Hub — Generador de Contenido</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:#f7f8f6; }
+  textarea, input, button { font-family:'Segoe UI',system-ui,sans-serif; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
 
 const C = {
   green:"#618A61", navy:"#213555", white:"#FFFFFF",
@@ -74,15 +91,28 @@ LÍNEA 8 — HASHTAGS: máximo 3.
 
 REGLAS: NUNCA juntes dos oraciones en la misma línea. SIEMPRE línea en blanco entre cada línea. Devuelve SOLO el texto.`;
 
-// ── API calls ─────────────────────────────────────────────────────────────────
+// ── POSTS — actualiza esta lista cada vez que publiques algo nuevo en SCH ──
+const SCH_POSTS = [
+  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7442336951937941504/", time:"hoy",
+    preview:"💰 Joe Tsai sale, Carlos Vela entra: LAFC cierra transacción de equity a valuación de $1.25 mil millones. El club costó $110M en 2014, hoy está más de 10x arriba, con ingresos de $158M en 2025." },
+  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7440887400102383616/", time:"3 días",
+    preview:"🏆 Ariel's Project avanza en la construcción de su fondo Project Level con objetivo de $1B enfocado en deporte femenino profesional. Primer cierre cercano a $250M." },
+  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7440132426212880384/", time:"5 días",
+    preview:"💰 Shohei Ohtani liderará la nómina MLB 2026 con $70M anuales. De los $700M totales del contrato con los Dodgers, el 97% será diferido." },
+  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7435451587902201856/", time:"1 semana",
+    preview:"🏈 Bin Lin, cofundador de Xiaomi, acordó compra de participación minoritaria en Miami Dolphins con valuación de $12.5B." },
+  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7432611481374879744/", time:"1 mes",
+    preview:"Cierre de Otro Capital Fund I por $1.2B consolida al deporte como clase de activo con tesis específicas y capital especializado." },
+];
+
+// ── API ───────────────────────────────────────────────────────────────────────
 async function callClaude(system, userMsg) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body: JSON.stringify({
       model:"claude-sonnet-4-20250514",
-      max_tokens:700,
-      system,
+      max_tokens:700, system,
       messages:[{role:"user", content:userMsg}],
     }),
   });
@@ -98,68 +128,24 @@ async function fetchArticle(url, setStatus) {
     body: JSON.stringify({
       model:"claude-sonnet-4-20250514", max_tokens:600,
       tools:[{type:"web_search_20250305", name:"web_search"}],
-      messages:[{role:"user", content:`Busca y lee: ${url}\nExtrae: titular, datos numéricos exactos, nombres clave, hecho principal. Sé preciso con cifras.`}],
+      messages:[{role:"user", content:`Busca y lee: ${url}\nExtrae: titular, datos numéricos exactos, nombres clave, hecho principal.`}],
     }),
   });
   const d = await res.json();
   return (d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n") || "";
 }
 
-async function fetchSCHPosts(setStatus) {
-  setStatus("🔄 Cargando posts recientes de SCH...");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body: JSON.stringify({
-      model:"claude-sonnet-4-20250514",
-      max_tokens:1500,
-      tools:[{type:"web_search_20250305", name:"web_search"}],
-      messages:[{role:"user", content:`Busca las publicaciones más recientes de "Sports Capital Hub" en LinkedIn (página de empresa sobre finanzas deportivas, fundada por Iker Nacenta).
-
-Busca en: site:linkedin.com "sports-capital-hub" OR "Sports Capital Hub" posts recientes 2025 2026
-
-Para cada post que encuentres, extrae:
-1. URL exacta del post en LinkedIn
-2. Preview del contenido (primeras 200 caracteres)
-3. Hace cuánto fue publicado aproximadamente
-
-Devuelve SOLO un JSON válido con este formato exacto (sin backticks ni texto extra):
-{
-  "posts": [
-    {"url": "https://www.linkedin.com/...", "preview": "texto del post...", "time": "X días"},
-    ...
-  ]
+// ── Components ────────────────────────────────────────────────────────────────
+function Spinner({ status }) {
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"40px 0",gap:12}}>
+      <div style={{width:36,height:36,border:`3px solid ${C.border}`,borderTop:`3px solid ${C.green}`,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
+      <div style={{color:C.muted,fontSize:13}}>{status||"Generando..."}</div>
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+    </div>
+  );
 }
 
-Si no encuentras posts, devuelve: {"posts": []}`}],
-    }),
-  });
-  const d = await res.json();
-  const text = (d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n");
-  try {
-    const clean = text.replace(/```json|```/g,"").trim();
-    const parsed = JSON.parse(clean);
-    return parsed.posts || [];
-  } catch {
-    return [];
-  }
-}
-
-// Posts de respaldo por si falla la carga dinámica
-const FALLBACK_POSTS = [
-  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7442336951937941504/", time:"hoy",
-    preview:"💰 Joe Tsai sale, Carlos Vela entra: LAFC cierra transacción de equity a valuación de $1.25 mil millones. El club costó $110M en 2014, hoy está más de 10x arriba, con ingresos de $158M en 2025." },
-  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7440887400102383616/", time:"3 días",
-    preview:"🏆 Ariel's Project avanza en la construcción de su fondo Project Level con objetivo de $1B enfocado en deporte femenino profesional. Primer cierre cercano a $250M." },
-  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7440132426212880384/", time:"5 días",
-    preview:"💰 Shohei Ohtani liderará la nómina MLB 2026 con $70M anuales. De los $700M totales del contrato con los Dodgers, el 97% será diferido — cobrará entre 2034 y 2043." },
-  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7435451587902201856/", time:"1 semana",
-    preview:"🏈 Bin Lin, cofundador de Xiaomi, acordó compra de participación minoritaria en Miami Dolphins con valuación de $12.5B. Sportico los ubicaba en $8.25B en agosto 2025." },
-  { url:"https://www.linkedin.com/feed/update/urn:li:activity:7432611481374879744/", time:"1 mes",
-    preview:"Cierre de Otro Capital Fund I por $1.2B consolida al deporte como clase de activo con tesis específicas y capital especializado." },
-];
-
-// ── Shared OutputBlock ────────────────────────────────────────────────────────
 function OutputBlock({loading, output, status, onNew, onRegen, onCopy, copied}) {
   if (!loading && !output) return null;
   return (
@@ -170,38 +156,31 @@ function OutputBlock({loading, output, status, onNew, onRegen, onCopy, copied}) 
           <div style={{display:"flex",gap:8}}>
             <button onClick={onNew} style={{padding:"6px 13px",borderRadius:6,border:`1px solid ${C.border}`,background:C.white,color:C.muted,fontSize:12,cursor:"pointer"}}>← Nuevo</button>
             <button onClick={onRegen} style={{padding:"6px 13px",borderRadius:6,border:`1px solid ${C.green}`,background:C.white,color:C.green,fontSize:12,cursor:"pointer",fontWeight:600}}>↺ Regenerar</button>
-            <button onClick={onCopy} style={{padding:"6px 18px",borderRadius:6,border:"none",background:copied?C.green:C.navy,color:C.white,fontSize:12,cursor:"pointer",fontWeight:700,transition:"background 0.2s"}}>
+            <button onClick={onCopy} style={{padding:"6px 18px",borderRadius:6,border:"none",background:copied?C.green:C.navy,color:C.white,fontSize:12,cursor:"pointer",fontWeight:700}}>
               {copied?"✓ Copiado":"Copiar"}
             </button>
           </div>
         )}
       </div>
-      {loading ? (
-        <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"40px 0",gap:12}}>
-          <div style={{width:36,height:36,border:`3px solid ${C.border}`,borderTop:`3px solid ${C.green}`,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
-          <div style={{color:C.muted,fontSize:13}}>{status||"Generando..."}</div>
-          <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-        </div>
-      ) : (
-        <div style={{background:C.bg,borderRadius:8,padding:20,fontSize:14,lineHeight:1.85,color:C.text,whiteSpace:"pre-wrap",border:`1px solid ${C.border}`,fontFamily:"inherit"}}>{output}</div>
+      {loading ? <Spinner status={status}/> : (
+        <div style={{background:C.bg,borderRadius:8,padding:20,fontSize:14,lineHeight:1.85,color:C.text,whiteSpace:"pre-wrap",border:`1px solid ${C.border}`}}>{output}</div>
       )}
     </div>
   );
 }
 
-// ── Generator Tab ─────────────────────────────────────────────────────────────
 function GeneratorTab() {
-  const [input,setInput]       = useState("");
-  const [formato,setFormato]   = useState("linkedin_sch");
-  const [tipo,setTipo]         = useState("noticia");
-  const [output,setOutput]     = useState("");
-  const [loading,setLoading]   = useState(false);
-  const [status,setStatus]     = useState("");
-  const [copied,setCopied]     = useState(false);
-  const [fetchErr,setFetchErr] = useState("");
+  const [input,setInput]       = React.useState("");
+  const [formato,setFormato]   = React.useState("linkedin_sch");
+  const [tipo,setTipo]         = React.useState("noticia");
+  const [output,setOutput]     = React.useState("");
+  const [loading,setLoading]   = React.useState(false);
+  const [status,setStatus]     = React.useState("");
+  const [copied,setCopied]     = React.useState(false);
+  const [fetchErr,setFetchErr] = React.useState("");
 
-  const urls    = (input.match(URL_RE)||[]);
-  const hasUrl  = urls.length > 0;
+  const urls   = (input.match(URL_RE)||[]);
+  const hasUrl = urls.length > 0;
 
   const run = async () => {
     if (!input.trim()) return;
@@ -224,93 +203,58 @@ function GeneratorTab() {
 
   const copy = () => { navigator.clipboard.writeText(output); setCopied(true); setTimeout(()=>setCopied(false),2000); };
 
-  const tips = {
-    linkedin_sch:      "💡 Publica primero en SCH → luego ve a Repost Personal.",
-    linkedin_personal: "💡 Usa la pestaña Repost Personal para generar desde un post ya publicado en SCH.",
-  };
-
   return (
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
       <div style={{background:C.white,borderRadius:12,padding:22,boxShadow:"0 2px 10px rgba(33,53,85,0.07)",border:`1px solid ${C.border}`}}>
         <div style={{fontSize:10,fontWeight:700,color:C.navy,letterSpacing:2,textTransform:"uppercase",marginBottom:10}}>① Tipo de contenido</div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20}}>
           {TIPOS.map(t=>(
-            <button key={t.id} onClick={()=>setTipo(t.id)} style={{padding:"10px 14px",borderRadius:8,border:`2px solid ${tipo===t.id?C.green:C.border}`,background:tipo===t.id?C.greenBg:C.white,color:tipo===t.id?C.green:C.muted,fontWeight:tipo===t.id?700:400,fontSize:13,cursor:"pointer",textAlign:"left",transition:"all 0.15s"}}>{t.label}</button>
+            <button key={t.id} onClick={()=>setTipo(t.id)} style={{padding:"10px 14px",borderRadius:8,border:`2px solid ${tipo===t.id?C.green:C.border}`,background:tipo===t.id?C.greenBg:C.white,color:tipo===t.id?C.green:C.muted,fontWeight:tipo===t.id?700:400,fontSize:13,cursor:"pointer",textAlign:"left"}}>{t.label}</button>
           ))}
         </div>
         <div style={{fontSize:10,fontWeight:700,color:C.navy,letterSpacing:2,textTransform:"uppercase",marginBottom:10}}>② Formato</div>
         <div style={{display:"flex",gap:8}}>
           {FORMATS.map(f=>(
-            <button key={f.id} onClick={()=>setFormato(f.id)} style={{padding:"9px 16px",borderRadius:8,border:`2px solid ${formato===f.id?C.navy:C.border}`,background:formato===f.id?C.navyBg:C.white,color:formato===f.id?C.navy:C.muted,fontWeight:formato===f.id?700:400,fontSize:13,cursor:"pointer",display:"flex",alignItems:"center",gap:6,transition:"all 0.15s"}}>
+            <button key={f.id} onClick={()=>setFormato(f.id)} style={{padding:"9px 16px",borderRadius:8,border:`2px solid ${formato===f.id?C.navy:C.border}`,background:formato===f.id?C.navyBg:C.white,color:formato===f.id?C.navy:C.muted,fontWeight:formato===f.id?700:400,fontSize:13,cursor:"pointer",display:"flex",alignItems:"center",gap:6}}>
               <span>{f.icon}</span>{f.label}
             </button>
           ))}
         </div>
-        <div style={{marginTop:12,padding:"8px 12px",background:C.navyBg,borderRadius:7,borderLeft:`3px solid ${C.navy}`,fontSize:12,color:C.navy}}>{tips[formato]}</div>
+        <div style={{marginTop:12,padding:"8px 12px",background:C.navyBg,borderRadius:7,borderLeft:`3px solid ${C.navy}`,fontSize:12,color:C.navy}}>
+          {formato==="linkedin_sch" ? "💡 Publica primero en SCH → luego ve a Repost Personal." : "💡 Usa la pestaña Repost Personal para generar desde un post ya publicado en SCH."}
+        </div>
       </div>
 
       <div style={{background:C.white,borderRadius:12,padding:22,boxShadow:"0 2px 10px rgba(33,53,85,0.07)",border:`1px solid ${C.border}`}}>
         <div style={{fontSize:10,fontWeight:700,color:C.navy,letterSpacing:2,textTransform:"uppercase",marginBottom:10}}>③ Pega la noticia, link o idea</div>
-        {hasUrl && (
-          <div style={{marginBottom:10,padding:"8px 12px",background:C.greenBg,borderRadius:7,borderLeft:`3px solid ${C.green}`,fontSize:12,color:C.green,fontWeight:600}}>
-            🔍 Link detectado — leeré el artículo antes de generar
-          </div>
-        )}
+        {hasUrl && <div style={{marginBottom:10,padding:"8px 12px",background:C.greenBg,borderRadius:7,borderLeft:`3px solid ${C.green}`,fontSize:12,color:C.green,fontWeight:600}}>🔍 Link detectado — leeré el artículo antes de generar</div>}
         <textarea value={input} onChange={e=>setInput(e.target.value)}
-          placeholder={"Pega aquí la noticia, link o idea...\n\nEjemplos:\n• https://sportico.com/...\n• El texto de la noticia con los datos clave\n• Una idea o tema para analizar"}
-          style={{width:"100%",minHeight:140,padding:14,borderRadius:8,border:`1.5px solid ${C.border}`,fontSize:14,color:C.text,resize:"vertical",fontFamily:"inherit",lineHeight:1.6,outline:"none",boxSizing:"border-box",background:C.bg}}/>
+          placeholder={"Pega aquí la noticia, link o idea...\n\nEjemplos:\n• https://sportico.com/...\n• El texto de la noticia con datos clave"}
+          style={{width:"100%",minHeight:140,padding:14,borderRadius:8,border:`1.5px solid ${C.border}`,fontSize:14,color:C.text,resize:"vertical",lineHeight:1.6,outline:"none",boxSizing:"border-box",background:C.bg}}/>
         {fetchErr && <div style={{marginTop:8,padding:"8px 12px",background:C.redBg,borderRadius:7,fontSize:12,color:C.red}}>⚠️ {fetchErr}</div>}
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:12}}>
-          <div style={{fontSize:12,color:C.muted}}>
-            {TIPOS.find(t=>t.id===tipo)?.label} → {FORMATS.find(f=>f.id===formato)?.label}
-            {hasUrl && <span style={{color:C.green,fontWeight:600}}> · con lectura web</span>}
-          </div>
+          <div style={{fontSize:12,color:C.muted}}>{TIPOS.find(t=>t.id===tipo)?.label} → {FORMATS.find(f=>f.id===formato)?.label}{hasUrl&&<span style={{color:C.green,fontWeight:600}}> · con lectura web</span>}</div>
           <button onClick={run} disabled={loading||!input.trim()} style={{padding:"11px 28px",borderRadius:8,border:"none",background:loading||!input.trim()?"#bbb":C.navy,color:C.white,fontWeight:700,fontSize:14,cursor:loading||!input.trim()?"not-allowed":"pointer"}}>
             {loading?"Procesando...":"Generar →"}
           </button>
         </div>
       </div>
-
       <OutputBlock loading={loading} output={output} status={status} copied={copied}
         onNew={()=>{setOutput("");setInput("");setFetchErr("");}} onRegen={run} onCopy={copy}/>
     </div>
   );
 }
 
-// ── Repost Tab ────────────────────────────────────────────────────────────────
 function RepostTab() {
-  const [posts,setPosts]       = useState(FALLBACK_POSTS);
-  const [loadingPosts,setLoadingPosts] = useState(false);
-  const [postStatus,setPostStatus]     = useState("");
-  const [sel,setSel]           = useState(null);
-  const [customUrl,setCustomUrl] = useState("");
-  const [output,setOutput]     = useState("");
-  const [loading,setLoading]   = useState(false);
-  const [status,setStatus]     = useState("");
-  const [copied,setCopied]     = useState(false);
-  const [err,setErr]           = useState("");
+  const [sel,setSel]           = React.useState(null);
+  const [customUrl,setCustomUrl] = React.useState("");
+  const [output,setOutput]     = React.useState("");
+  const [loading,setLoading]   = React.useState(false);
+  const [status,setStatus]     = React.useState("");
+  const [copied,setCopied]     = React.useState(false);
+  const [err,setErr]           = React.useState("");
 
   const postToUse = sel || (customUrl.trim() ? {url:customUrl.trim(), preview:""} : null);
-
-  const loadPosts = async () => {
-    setLoadingPosts(true); setPostStatus("🔄 Buscando posts recientes de SCH...");
-    try {
-      const fresh = await fetchSCHPosts(setPostStatus);
-      if (fresh && fresh.length > 0) {
-        setPosts(fresh);
-        setPostStatus("");
-      } else {
-        setPostStatus("⚠️ No se encontraron posts nuevos — mostrando últimos conocidos");
-        setTimeout(()=>setPostStatus(""),3000);
-      }
-    } catch {
-      setPostStatus("⚠️ Error al cargar — mostrando últimos conocidos");
-      setTimeout(()=>setPostStatus(""),3000);
-    }
-    setLoadingPosts(false);
-  };
-
-  useEffect(() => { loadPosts(); }, []);
 
   const run = async () => {
     if (!postToUse) return;
@@ -319,9 +263,9 @@ function RepostTab() {
     const isLI = postToUse.url?.includes("linkedin.com");
     if (!isLI && postToUse.url) {
       try { const f = await fetchArticle(postToUse.url, setStatus); if (f&&f.length>50) content=f; }
-      catch { setErr("No se pudo leer el artículo, usando preview disponible."); }
+      catch { setErr("No se pudo leer el artículo."); }
     }
-    if (!content || content.length < 20) { setOutput("No hay suficiente contenido. Selecciona un post o pega el link."); setLoading(false); return; }
+    if (!content || content.length < 20) { setOutput("No hay suficiente contenido."); setLoading(false); return; }
     setStatus("✍️ Redactando tu repost personal...");
     const txt = await callClaude(SYSTEM_REPOST, `Redacta el texto para que Iker publique desde su perfil personal al hacer repost de este post de SCH.\n\nCONTENIDO DEL POST:\n${content}\n\nLINK: ${postToUse.url}\n\nGenera el texto ahora.`);
     setOutput(txt); setStatus(""); setLoading(false);
@@ -332,64 +276,37 @@ function RepostTab() {
   return (
     <div style={{display:"flex",flexDirection:"column",gap:16}}>
       <div style={{background:C.white,borderRadius:12,padding:22,boxShadow:"0 2px 10px rgba(33,53,85,0.07)",border:`1px solid ${C.border}`}}>
-
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
-          <div style={{fontSize:10,fontWeight:700,color:C.navy,letterSpacing:2,textTransform:"uppercase"}}>Posts recientes de SCH</div>
-          <button onClick={loadPosts} disabled={loadingPosts} style={{padding:"5px 12px",borderRadius:6,border:`1px solid ${C.green}`,background:C.white,color:C.green,fontSize:11,fontWeight:600,cursor:loadingPosts?"not-allowed":"pointer",opacity:loadingPosts?0.6:1}}>
-            {loadingPosts?"Cargando...":"↺ Actualizar"}
-          </button>
+        <div style={{fontSize:10,fontWeight:700,color:C.navy,letterSpacing:2,textTransform:"uppercase",marginBottom:4}}>Posts recientes de SCH</div>
+        <div style={{fontSize:12,color:C.muted,marginBottom:14}}>Elige una publicación para generar tu repost personal</div>
+        <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
+          {SCH_POSTS.map((p,i) => {
+            const isSel = sel?.url===p.url;
+            return (
+              <button key={i} onClick={()=>{setSel(isSel?null:p);setCustomUrl("");setOutput("");}} style={{padding:"12px 14px",borderRadius:9,textAlign:"left",cursor:"pointer",border:`2px solid ${isSel?C.navy:C.border}`,background:isSel?C.navyBg:C.white,transition:"all 0.15s"}}>
+                <div style={{display:"flex",justifyContent:"space-between",gap:8}}>
+                  <div style={{fontSize:13,color:C.text,lineHeight:1.5,flex:1}}>{p.preview.substring(0,130)}...</div>
+                  <div style={{fontSize:10,color:C.muted,whiteSpace:"nowrap"}}>hace {p.time}</div>
+                </div>
+                {isSel && <div style={{marginTop:6,fontSize:11,color:C.navy,fontWeight:600}}>✓ Seleccionado</div>}
+              </button>
+            );
+          })}
         </div>
-
-        {postStatus && (
-          <div style={{marginBottom:10,padding:"7px 11px",background:C.navyBg,borderRadius:7,fontSize:12,color:C.navy}}>{postStatus}</div>
-        )}
-
-        <div style={{fontSize:12,color:C.muted,marginBottom:14}}>Elige una publicación reciente para generar tu repost personal</div>
-
-        {loadingPosts && posts.length === 0 ? (
-          <div style={{display:"flex",alignItems:"center",justifyContent:"center",padding:"30px 0",gap:10}}>
-            <div style={{width:20,height:20,border:`2px solid ${C.border}`,borderTop:`2px solid ${C.green}`,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
-            <div style={{fontSize:13,color:C.muted}}>Buscando posts...</div>
-            <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-          </div>
-        ) : (
-          <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:16}}>
-            {posts.map((p,i) => {
-              const isSel = sel?.url===p.url;
-              return (
-                <button key={i} onClick={()=>{setSel(isSel?null:p);setCustomUrl("");setOutput("");}} style={{padding:"12px 14px",borderRadius:9,textAlign:"left",cursor:"pointer",border:`2px solid ${isSel?C.navy:C.border}`,background:isSel?C.navyBg:C.white,transition:"all 0.15s"}}>
-                  <div style={{display:"flex",justifyContent:"space-between",gap:8}}>
-                    <div style={{fontSize:13,color:C.text,lineHeight:1.5,flex:1}}>{p.preview.substring(0,130)}...</div>
-                    <div style={{fontSize:10,color:C.muted,whiteSpace:"nowrap"}}>hace {p.time}</div>
-                  </div>
-                  {isSel && <div style={{marginTop:6,fontSize:11,color:C.navy,fontWeight:600}}>✓ Seleccionado</div>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
-          <div style={{flex:1,height:1,background:C.border}}/>
-          <div style={{fontSize:11,color:C.muted}}>o pega el link de otro post</div>
-          <div style={{flex:1,height:1,background:C.border}}/>
+          <div style={{flex:1,height:1,background:C.border}}/><div style={{fontSize:11,color:C.muted}}>o pega el link de otro post</div><div style={{flex:1,height:1,background:C.border}}/>
         </div>
         <input value={customUrl} onChange={e=>{setCustomUrl(e.target.value);setSel(null);setOutput("");}}
           placeholder="https://www.linkedin.com/feed/update/urn:li:activity:..."
-          style={{width:"100%",padding:"10px 14px",borderRadius:8,border:`1.5px solid ${customUrl?C.green:C.border}`,fontSize:13,color:C.text,fontFamily:"inherit",outline:"none",boxSizing:"border-box",background:C.bg}}/>
+          style={{width:"100%",padding:"10px 14px",borderRadius:8,border:`1.5px solid ${customUrl?C.green:C.border}`,fontSize:13,color:C.text,outline:"none",boxSizing:"border-box",background:C.bg}}/>
       </div>
-
       <div style={{display:"flex",justifyContent:"flex-end"}}>
         <button onClick={run} disabled={loading||!postToUse} style={{padding:"12px 32px",borderRadius:8,border:"none",background:loading||!postToUse?"#bbb":C.navy,color:C.white,fontWeight:700,fontSize:14,cursor:loading||!postToUse?"not-allowed":"pointer"}}>
           {loading?"Generando...":"Generar repost personal →"}
         </button>
       </div>
-
       {err && <div style={{padding:"8px 12px",background:C.redBg,borderRadius:7,fontSize:12,color:C.red}}>⚠️ {err}</div>}
-
       <OutputBlock loading={loading} output={output} status={status} copied={copied}
         onNew={()=>setOutput("")} onRegen={run} onCopy={copy}/>
-
       {output && postToUse?.url && (
         <div style={{padding:"9px 13px",background:C.greenBg,borderRadius:7,borderLeft:`3px solid ${C.green}`,fontSize:12,color:C.green}}>
           🔗 <a href={postToUse.url} target="_blank" rel="noreferrer" style={{color:C.green}}>{postToUse.url}</a>
@@ -399,15 +316,14 @@ function RepostTab() {
   );
 }
 
-// ── Root ──────────────────────────────────────────────────────────────────────
-export default function App() {
-  const [tab,setTab] = useState("repost");
+function App() {
+  const [tab,setTab] = React.useState("repost");
   const TABS = [
     { id:"generator", label:"✍️ Generador"       },
     { id:"repost",    label:"🔁 Repost Personal" },
   ];
   return (
-    <div style={{minHeight:"100vh",background:C.bg,fontFamily:"'Segoe UI',system-ui,sans-serif"}}>
+    <div style={{minHeight:"100vh",background:C.bg}}>
       <div style={{background:C.navy,padding:"0 28px",display:"flex",alignItems:"stretch"}}>
         <div style={{background:C.green,padding:"16px 22px",display:"flex",alignItems:"center",marginRight:20}}>
           <div style={{textAlign:"center"}}>
@@ -420,22 +336,22 @@ export default function App() {
           <div style={{color:C.white,fontWeight:300,fontSize:10,letterSpacing:3,textTransform:"uppercase",opacity:0.6}}>Deportes · Negocios · Finanzas</div>
           <div style={{color:C.white,fontWeight:700,fontSize:16}}>Generador de Contenido</div>
         </div>
-        <div style={{marginLeft:"auto",display:"flex",alignItems:"center"}}>
-          <div style={{background:"rgba(97,138,97,0.25)",border:`1px solid ${C.green}`,borderRadius:6,padding:"4px 10px",fontSize:11,color:C.green,fontWeight:600}}>🔍 Web Search activo</div>
-        </div>
       </div>
-
       <div style={{background:C.white,borderBottom:`1px solid ${C.border}`,padding:"0 28px",display:"flex"}}>
         {TABS.map(t=>(
-          <button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"14px 20px",border:"none",background:"transparent",fontWeight:tab===t.id?700:400,fontSize:13,color:tab===t.id?C.navy:C.muted,borderBottom:`3px solid ${tab===t.id?C.navy:"transparent"}`,cursor:"pointer",transition:"all 0.15s"}}>
+          <button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"14px 20px",border:"none",background:"transparent",fontWeight:tab===t.id?700:400,fontSize:13,color:tab===t.id?C.navy:C.muted,borderBottom:`3px solid ${tab===t.id?C.navy:"transparent"}`,cursor:"pointer"}}>
             {t.label}
           </button>
         ))}
       </div>
-
       <div style={{maxWidth:800,margin:"0 auto",padding:"24px 20px"}}>
         {tab==="generator" ? <GeneratorTab/> : <RepostTab/>}
       </div>
     </div>
   );
 }
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
